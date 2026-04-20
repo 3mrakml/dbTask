@@ -81,15 +81,60 @@ console.log(`  Updated ${updateResult.affectedRows} person(s) email(s).`);
 
 
 // ======================================== TASK =============================================================
-// 1- Show persons who are enrolled in more than 2 courses, display their full name and course count
+  // 1- Show persons who are enrolled in more than 2 courses, display their full name and course count
+  console.log('\n── TASK 1: Persons with more than 2 courses ──');
+  const [task1] = await pool.query(`
+    SELECT CONCAT(p.fName, ' ', p.lName) AS fullName, COUNT(c.idcourse) AS courseCount
+    FROM person p
+    JOIN course c ON p.idperson = c.person_idperson
+    GROUP BY p.idperson
+    HAVING courseCount > 2
+  `);
+  task1.forEach(row => console.log(`  ${row.fullName} — ${row.courseCount} courses`));
 
-// 2- list each distinct country and the number of persons in it, only show countries with more than 2 persons
- 
-// 3- Update the email of all persons who have at least one project, set it to their firstName + lastName + '@company.com
+  // 2- list each distinct country and the number of persons in it, only show countries with more than 2 persons
+  console.log('\n── TASK 2: Countries with more than 2 persons ──');
+  const [task2] = await pool.query(`
+    SELECT country, COUNT(idperson) AS personCount
+    FROM person
+    GROUP BY country
+    HAVING personCount > 2
+  `);
+  task2.forEach(row => console.log(`  ${row.country}: ${row.personCount} person(s)`));
 
-// 4- Delete all courses that belong to persons from a specific country
+  // 3- Update the email of all persons who have at least one project, set it to their firstName + lastName + '@company.com
+  console.log('\n── TASK 3: Updating emails for persons with projects ──');
+  const [task3] = await pool.query(`
+    UPDATE person p
+    INNER JOIN project pr ON p.idperson = pr.person_idperson
+    SET p.Email = CONCAT(p.fName, p.lName, '@company.com')
+  `);
+  console.log(`  Updated ${task3.affectedRows} email(s).`);
 
-// 5- Show each country and the average number of languages spoken by persons from that country, only show countries where the average is more than 1
+  // 4- Delete all courses that belong to persons from a specific country
+  const countryToDeleteFrom = 'USA'; // Example country
+  console.log(`\n── TASK 4: Deleting courses for persons from ${countryToDeleteFrom} ──`);
+  const [task4] = await pool.query(`
+    DELETE c FROM course c
+    INNER JOIN person p ON c.person_idperson = p.idperson
+    WHERE p.country = ?
+  `, [countryToDeleteFrom]);
+  console.log(`  Deleted ${task4.affectedRows} course(s).`);
+
+  // 5- Show each country and the average number of languages spoken by persons from that country, only show countries where the average is more than 1
+  console.log('\n── TASK 5: Average languages per country (> 1) ──');
+  const [task5] = await pool.query(`
+    SELECT p.country, AVG(IFNULL(langCount.cnt, 0)) AS avgLanguages
+    FROM person p
+    LEFT JOIN (
+      SELECT person_idperson, COUNT(*) AS cnt
+      FROM language
+      GROUP BY person_idperson
+    ) AS langCount ON p.idperson = langCount.person_idperson
+    GROUP BY p.country
+    HAVING avgLanguages > 1
+  `);
+  task5.forEach(row => console.log(`  ${row.country || 'N/A'}: ${Number(row.avgLanguages).toFixed(2)} languages avg`));
 
 
   await pool.end();
